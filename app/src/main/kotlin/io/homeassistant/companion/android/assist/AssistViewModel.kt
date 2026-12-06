@@ -23,6 +23,7 @@ import io.homeassistant.companion.android.common.assist.AssistViewModelBase
 import io.homeassistant.companion.android.common.data.servers.ServerManager
 import io.homeassistant.companion.android.common.data.websocket.impl.entities.AssistPipelineResponse
 import io.homeassistant.companion.android.common.util.AudioUrlPlayer
+import io.homeassistant.companion.android.common.util.BluetoothVoiceRoute
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -446,6 +447,8 @@ class AssistViewModel internal constructor(
             return
         }
 
+        // Someone is using the phone: record from it even if a Bluetooth device opened the dialog
+        if (trigger == AssistTrigger.ScreenUi) BluetoothVoiceRoute.disarm()
         stopPlayback()
 
         if (!recorderProactive) {

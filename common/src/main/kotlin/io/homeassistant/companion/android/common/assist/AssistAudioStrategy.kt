@@ -1,5 +1,6 @@
 package io.homeassistant.companion.android.common.assist
 
+import android.content.Context
 import android.media.AudioManager
 import io.homeassistant.companion.android.common.util.VoiceAudioRecorder
 import kotlinx.coroutines.flow.Flow
@@ -37,9 +38,12 @@ interface AssistAudioStrategy : AssistAudioFocus {
  * Audio focus is requested when [requestFocus] is called and abandoned when
  * [abandonFocus] is called.
  */
-class DefaultAssistAudioStrategy(voiceAudioRecorder: VoiceAudioRecorder, audioManager: AudioManager? = null) :
-    AssistAudioStrategy,
-    AssistAudioFocus by AssistAudioFocusImpl(audioManager) {
+class DefaultAssistAudioStrategy(
+    voiceAudioRecorder: VoiceAudioRecorder,
+    audioManager: AudioManager? = null,
+    context: Context? = null,
+) : AssistAudioStrategy,
+    AssistAudioFocus by AssistAudioFocusImpl(audioManager, context) {
 
     override val audioData: Flow<ShortArray> = voiceAudioRecorder.audioData
 

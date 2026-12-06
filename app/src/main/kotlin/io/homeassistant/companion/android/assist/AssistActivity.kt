@@ -23,6 +23,7 @@ import io.homeassistant.companion.android.assist.ui.AssistSheet
 import io.homeassistant.companion.android.common.assist.AssistViewModelBase
 import io.homeassistant.companion.android.common.compose.theme.HATheme
 import io.homeassistant.companion.android.common.data.servers.ServerManager
+import io.homeassistant.companion.android.common.util.BluetoothVoiceRoute
 import io.homeassistant.companion.android.common.util.SdkVersion
 import io.homeassistant.companion.android.frontend.navigation.FrontendTarget
 import io.homeassistant.companion.android.launch.LaunchActivity
@@ -91,6 +92,7 @@ class AssistActivity : BaseActivity() {
         updateShowWhenLocked()
 
         if (savedInstanceState == null) {
+            updateBluetoothVoiceRoute()
             lifecycleScope.launch {
                 if (!viewModel.isRegistered()) {
                     startActivity(Intent(this@AssistActivity, LaunchActivity::class.java))
@@ -202,6 +204,7 @@ class AssistActivity : BaseActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         this.intent = intent
+        updateBluetoothVoiceRoute()
 
         val isLocked = getSystemService<KeyguardManager>()?.isKeyguardLocked ?: false
         viewModel.onNewIntent(intent, contextIsLocked == isLocked, getLaunchTrigger())
@@ -229,6 +232,11 @@ class AssistActivity : BaseActivity() {
                 setShowWhenLocked(false)
             }
         }
+    }
+
+    /** Only a launch by a Bluetooth hands-free device routes its sessions through that device. */
+    private fun updateBluetoothVoiceRoute() {
+        if (intent.action == Intent.ACTION_VOICE_COMMAND) BluetoothVoiceRoute.arm() else BluetoothVoiceRoute.disarm()
     }
 
     private fun getLaunchTrigger(): AssistTrigger {

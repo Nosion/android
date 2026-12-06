@@ -160,6 +160,8 @@ class VoiceAudioRecorder(
      * Records from a new [AudioRecord] into [collector] until cancelled, then releases it.
      */
     private suspend fun record(collector: FlowCollector<ShortArray>) {
+        // When a Bluetooth hands-free device started this session, wait for its audio link first
+        BluetoothVoiceRoute.awaitReady()
         val recorder = audioRecordFactory()
 
         if (recorder.state != AudioRecord.STATE_INITIALIZED) {
@@ -250,8 +252,10 @@ private class RecordingSession {
  */
 @SuppressLint("MissingPermission")
 private fun createVoiceAudioRecord(): AudioRecord {
+    // VOICE_COMMUNICATION follows the communication device, a Bluetooth hands-free device when routed
+    val source = if (BluetoothVoiceRoute.routed) AudioSource.VOICE_COMMUNICATION else VOICE_AUDIO_SOURCE
     try {
-        val recorder = createAudioRecord(sampleRate = VOICE_SAMPLE_RATE, chunkSize = READ_CHUNK_SIZE)
+        val recorder = createAudioRecord(sampleRate = VOICE_SAMPLE_RATE, chunkSize = READ_CHUNK_SIZE, source = source)
         if (recorder.state == AudioRecord.STATE_INITIALIZED) return recorder
         Timber.w(
             "AudioRecord at ${VOICE_SAMPLE_RATE}Hz failed to initialize current state ${recorder.state}, falling back to ${FALLBACK_SAMPLE_RATE}Hz",
@@ -261,15 +265,15 @@ private fun createVoiceAudioRecord(): AudioRecord {
         Timber.w(e, "AudioRecord does not support sample rate ${VOICE_SAMPLE_RATE}Hz")
     }
 
-    return createAudioRecord(sampleRate = FALLBACK_SAMPLE_RATE, chunkSize = FALLBACK_READ_CHUNK_SIZE)
+    return createAudioRecord(sampleRate = FALLBACK_SAMPLE_RATE, chunkSize = FALLBACK_READ_CHUNK_SIZE, source = source)
 }
 
 @SuppressLint("MissingPermission")
-private fun createAudioRecord(sampleRate: Int, chunkSize: Int): AudioRecord {
+private fun createAudioRecord(sampleRate: Int, chunkSize: Int, source: Int): AudioRecord {
     val minBuffer = AudioRecord.getMinBufferSize(sampleRate, VOICE_CHANNEL_CONFIG, VOICE_AUDIO_FORMAT)
     val adjustedBufferSize = maxOf(minBuffer, chunkSize * 4)
     return AudioRecord(
-        VOICE_AUDIO_SOURCE,
+        source,
         sampleRate,
         VOICE_CHANNEL_CONFIG,
         VOICE_AUDIO_FORMAT,

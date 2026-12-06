@@ -78,6 +78,8 @@ class AudioUrlPlayer @VisibleForTesting constructor(
      */
     @OptIn(UnstableApi::class)
     fun playAudio(url: String, isAssistant: Boolean = true): Flow<PlaybackState> = callbackFlow {
+        // A reply player can be created before the Bluetooth route is decided; its audio type depends on it
+        if (isAssistant) BluetoothVoiceRoute.awaitDecision()
         if (!canPlayMusic(isAssistant)) {
             close()
             return@callbackFlow
@@ -102,6 +104,7 @@ class AudioUrlPlayer @VisibleForTesting constructor(
                                     trySend(PlaybackState.READY)
                                     request = requestFocus(isAssistant)
                                     play()
+                                    if (isAssistant) BluetoothVoiceRoute.replyStarted()
                                     trySend(PlaybackState.PLAYING)
                                 }
                             }
@@ -114,6 +117,7 @@ class AudioUrlPlayer @VisibleForTesting constructor(
 
                             Player.STATE_ENDED -> {
                                 Timber.d("Stream playback ended")
+                                BluetoothVoiceRoute.replyFinished()
                                 trySend(PlaybackState.STOP_PLAYING)
                             }
 
@@ -144,12 +148,15 @@ class AudioUrlPlayer @VisibleForTesting constructor(
         awaitClose {
             Timber.d("Flow closed, releasing player")
             releasePlayer(player, request)
+            BluetoothVoiceRoute.replyFinished()
         }
     }.flowOn(Dispatchers.Main)
 
     private fun canPlayMusic(isAssistant: Boolean): Boolean {
         return try {
-            val streamVolume = if (isAssistant && SdkVersion.isAtLeast(Build.VERSION_CODES.CINNAMON_BUN)) {
+            val streamVolume = if (isAssistant && BluetoothVoiceRoute.routed) {
+                audioManager?.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
+            } else if (isAssistant && SdkVersion.isAtLeast(Build.VERSION_CODES.CINNAMON_BUN)) {
                 audioManager?.getStreamVolume(STREAM_ASSISTANT)
             } else {
                 audioManager?.getStreamVolume(STREAM_MUSIC)
@@ -163,7 +170,14 @@ class AudioUrlPlayer @VisibleForTesting constructor(
 
     private fun buildAudioAttributes(isAssistant: Boolean): AudioAttributes = AudioAttributes.Builder()
         .setContentType(if (isAssistant) C.AUDIO_CONTENT_TYPE_SPEECH else C.AUDIO_CONTENT_TYPE_MUSIC)
-        .setUsage(if (isAssistant) C.USAGE_ASSISTANT else C.USAGE_MEDIA)
+        .setUsage(
+            when {
+                // Voice-call audio is what a Bluetooth hands-free device (watch, headset) plays
+                isAssistant && BluetoothVoiceRoute.routed -> C.USAGE_VOICE_COMMUNICATION
+                isAssistant -> C.USAGE_ASSISTANT
+                else -> C.USAGE_MEDIA
+            },
+        )
         .build()
 
     private fun releasePlayer(player: Player, request: AudioFocusRequestCompat?) {
@@ -190,7 +204,13 @@ class AudioUrlPlayer @VisibleForTesting constructor(
 
     private fun buildAudioAttributesCompat(isAssistant: Boolean): AudioAttributesCompat =
         AudioAttributesCompat.Builder()
-            .setUsage(if (isAssistant) AudioAttributesCompat.USAGE_ASSISTANT else AudioAttributesCompat.USAGE_MEDIA)
+            .setUsage(
+                when {
+                    isAssistant && BluetoothVoiceRoute.routed -> AudioAttributesCompat.USAGE_VOICE_COMMUNICATION
+                    isAssistant -> AudioAttributesCompat.USAGE_ASSISTANT
+                    else -> AudioAttributesCompat.USAGE_MEDIA
+                },
+            )
             .setContentType(
                 if (isAssistant) {
                     AudioAttributesCompat.CONTENT_TYPE_SPEECH
