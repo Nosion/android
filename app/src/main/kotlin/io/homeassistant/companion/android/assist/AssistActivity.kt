@@ -92,7 +92,7 @@ class AssistActivity : BaseActivity() {
         updateShowWhenLocked()
 
         if (savedInstanceState == null) {
-            updateBluetoothVoiceRoute()
+            intent.updateBluetoothVoiceRoute()
             lifecycleScope.launch {
                 if (!viewModel.isRegistered()) {
                     startActivity(Intent(this@AssistActivity, LaunchActivity::class.java))
@@ -204,7 +204,7 @@ class AssistActivity : BaseActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         this.intent = intent
-        updateBluetoothVoiceRoute()
+        intent.updateBluetoothVoiceRoute()
 
         val isLocked = getSystemService<KeyguardManager>()?.isKeyguardLocked ?: false
         viewModel.onNewIntent(intent, contextIsLocked == isLocked, getLaunchTrigger())
@@ -234,11 +234,6 @@ class AssistActivity : BaseActivity() {
         }
     }
 
-    /** Only a launch by a Bluetooth hands-free device routes its sessions through that device. */
-    private fun updateBluetoothVoiceRoute() {
-        if (intent.action == Intent.ACTION_VOICE_COMMAND) BluetoothVoiceRoute.arm() else BluetoothVoiceRoute.disarm()
-    }
-
     private fun getLaunchTrigger(): AssistTrigger {
         val wakeWordPhrase = intent.getStringExtra(EXTRA_FROM_WAKE_WORD_PHRASE)
         return when {
@@ -258,3 +253,11 @@ class AssistActivity : BaseActivity() {
  */
 internal fun Intent.isSystemAssistantLaunch(): Boolean =
     getBooleanExtra(EXTRA_FROM_SYSTEM_ASSISTANT, false) || action in SYSTEM_ASSISTANT_ACTIONS
+
+/**
+ * Arms [BluetoothVoiceRoute] when a Bluetooth hands-free device opened Assist (`ACTION_VOICE_COMMAND`)
+ * and disarms it for any other launch, so only those sessions are routed through the device.
+ */
+internal fun Intent.updateBluetoothVoiceRoute() {
+    if (action == Intent.ACTION_VOICE_COMMAND) BluetoothVoiceRoute.arm() else BluetoothVoiceRoute.disarm()
+}

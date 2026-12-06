@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.pm.PackageManager
 import io.homeassistant.companion.android.common.assist.AssistAudioStrategy
 import io.homeassistant.companion.android.common.assist.AssistChimeUseCase
+import io.homeassistant.companion.android.common.assist.AssistViewModelBase
 import io.homeassistant.companion.android.common.data.integration.IntegrationRepository
 import io.homeassistant.companion.android.common.data.servers.ServerConnectionStateProvider
 import io.homeassistant.companion.android.common.data.servers.ServerManager
@@ -21,6 +22,7 @@ import io.homeassistant.companion.android.common.data.websocket.impl.entities.Co
 import io.homeassistant.companion.android.common.data.websocket.impl.entities.GetConfigResponse
 import io.homeassistant.companion.android.common.data.websocket.impl.entities.TtsOutputResponse
 import io.homeassistant.companion.android.common.util.AudioUrlPlayer
+import io.homeassistant.companion.android.common.util.BluetoothVoiceRoute
 import io.homeassistant.companion.android.common.util.PlaybackState
 import io.homeassistant.companion.android.testing.unit.MainDispatcherJUnit5Extension
 import io.mockk.coEvery
@@ -157,6 +159,7 @@ class AssistViewModelTest {
 
     @AfterEach
     fun tearDown() {
+        BluetoothVoiceRoute.disarm()
         unmockkAll()
     }
 
@@ -236,6 +239,52 @@ class AssistViewModelTest {
             runCurrent()
 
             assertTrue(viewModel.shouldFinish)
+        }
+
+        @Test
+        fun `Given opened by a Bluetooth headset when CLOSE_INACTIVE_HEADSET elapses then shouldFinish is true`() = runTest {
+            BluetoothVoiceRoute.arm()
+            viewModel = createAndInitialize(fromSystemAssistant = true)
+            runCurrent()
+
+            advanceTimeBy(CLOSE_INACTIVE_HEADSET)
+            runCurrent()
+
+            assertTrue(viewModel.shouldFinish)
+        }
+
+        @Test
+        fun `Given a headset recording when the microphone button stops it then the headset route is kept`() = runTest {
+            BluetoothVoiceRoute.arm()
+            viewModel = createAndInitialize(hasPermission = true, fromSystemAssistant = true)
+            runCurrent()
+            viewModel.setInput(AssistViewModelBase.AssistInputMode.VOICE_ACTIVE)
+
+            viewModel.onMicrophoneInput(AssistTrigger.ScreenUi)
+
+            assertTrue(BluetoothVoiceRoute.armed)
+        }
+
+        @Test
+        fun `Given opened as system assistant without a headset when CLOSE_INACTIVE elapses then shouldFinish is false`() = runTest {
+            viewModel = createAndInitialize(fromSystemAssistant = true)
+            runCurrent()
+
+            advanceTimeBy(CLOSE_INACTIVE + 1.seconds)
+            runCurrent()
+
+            assertFalse(viewModel.shouldFinish)
+        }
+
+        @Test
+        fun `Given opened by a Bluetooth headset when the microphone button is pressed then the headset route is disarmed`() = runTest {
+            BluetoothVoiceRoute.arm()
+            viewModel = createAndInitialize(fromSystemAssistant = true)
+            runCurrent()
+
+            viewModel.onMicrophoneInput(AssistTrigger.ScreenUi)
+
+            assertFalse(BluetoothVoiceRoute.armed)
         }
 
         @Test

@@ -18,6 +18,7 @@ import io.homeassistant.companion.android.common.data.websocket.impl.entities.As
 import io.homeassistant.companion.android.common.data.websocket.impl.entities.AssistPipelineSttEnd
 import io.homeassistant.companion.android.common.data.websocket.impl.entities.AssistPipelineTtsEnd
 import io.homeassistant.companion.android.common.util.AudioUrlPlayer
+import io.homeassistant.companion.android.common.util.BluetoothVoiceRoute
 import io.homeassistant.companion.android.common.util.PlaybackState
 import io.homeassistant.companion.android.common.util.VOICE_SAMPLE_RATE
 import io.homeassistant.companion.android.common.util.toAudioBytes
@@ -354,6 +355,8 @@ abstract class AssistViewModelBase(
         val audioChannel = Channel<ByteArray>(Channel.UNLIMITED)
 
         producerJob = viewModelScope.launch(audioDispatcher) {
+            // A Bluetooth hands-free device that started the session must be listening before the chime
+            BluetoothVoiceRoute.awaitReady()
             beforeRecording()
             audioStrategy.audioData.catch {
                 Timber.e(it, "Error collecting audio data")

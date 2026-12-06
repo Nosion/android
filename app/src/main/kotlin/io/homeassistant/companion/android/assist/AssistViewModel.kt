@@ -441,19 +441,21 @@ class AssistViewModel internal constructor(
      * @param proactive true if proactive, null if not important, false if not
      */
     fun onMicrophoneInput(trigger: AssistTrigger, proactive: Boolean? = false) {
+        val stopsRecording = inputMode == AssistInputMode.VOICE_ACTIVE && proactive == false
+        // Someone starts a new recording on the phone: use the phone even if a Bluetooth device opened
+        // the dialog. Stopping a headset recording keeps the route, so its reply still reaches the device.
+        if (trigger == AssistTrigger.ScreenUi && !stopsRecording) BluetoothVoiceRoute.disarm()
         if (!hasPermission) {
             pendingPermissionTrigger = trigger
             requestPermission?.let { it() }
             return
         }
 
-        if (inputMode == AssistInputMode.VOICE_ACTIVE && proactive == false) {
+        if (stopsRecording) {
             stopRecording()
             return
         }
 
-        // Someone is using the phone: record from it even if a Bluetooth device opened the dialog
-        if (trigger == AssistTrigger.ScreenUi) BluetoothVoiceRoute.disarm()
         stopPlayback()
 
         if (!recorderProactive) {

@@ -127,10 +127,11 @@ object BluetoothVoiceRoute {
 
     /**
      * Waits until the Bluetooth link carries audio and routes to it, or gives up and leaves the
-     * session on the phone, then sets [routed]. Returns immediately when no session is being routed.
+     * session on the phone, then sets [routed]. Returns immediately when no session is being routed or
+     * it is already routed.
      */
     suspend fun awaitReady() {
-        if (!active || !SdkVersion.isAtLeast(Build.VERSION_CODES.S)) return
+        if (!active || routed || !SdkVersion.isAtLeast(Build.VERSION_CODES.S)) return
         withContext(Dispatchers.Main) {
             val am = audioManager
             val session = headsetSession
